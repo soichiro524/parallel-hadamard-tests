@@ -32,7 +32,10 @@ winners = np.argmin(costs, axis=0)  # shape: (n_points, n_points)
 cmap = ListedColormap(method_colors_list)
 norm = BoundaryNorm(boundaries=np.arange(len(method_colors_list)+1)-0.5, ncolors=len(method_colors_list))
 
-fig, ax = plt.subplots(figsize=(841.89 / 72, 595.276 / 72))
+fig, ax = plt.subplots(
+    figsize=(841.89 / 72, 595.276 / 72),
+    constrained_layout=True,
+    )
 pcm = ax.pcolormesh(epsilon_mesh, cost_per_shot_mesh, winners, cmap=cmap, norm=norm, shading='auto')
 
 fixed_points = [
@@ -47,32 +50,21 @@ fixed_points = [
 for label, cost_per_shot in fixed_points:
     ax.axhline(y=cost_per_shot, color='black', linestyle='--', linewidth=2, label=label)
     # Add label text below the horizontal line
-    if label == "Aria (IonQ)":
-        ax.text(
-            epsilon_values[5],    # slightly right of leftmost x (log scale)
-            cost_per_shot * 1.05, # slightly above the line
-            label,
-            color='black',
-            fontsize=20,
-            verticalalignment='bottom',
-            horizontalalignment='left',
-        )
-    else:
-        ax.text(
-            epsilon_values[5],    # slightly right of leftmost x (log scale)
-            cost_per_shot * 0.95, # slightly below the line
-            label,
-            color='black',
-            fontsize=20,
-            verticalalignment='top',
-            horizontalalignment='left',
+    ax.text(
+        epsilon_values[5],    # slightly right of leftmost x (log scale)
+        cost_per_shot * 0.95, # slightly below the line
+        label,
+        color='black',
+        fontsize=20,
+        verticalalignment='top',
+        horizontalalignment='left',
     )
 
-ax.tick_params(axis='both', labelsize=20)
+ax.tick_params(axis='both', labelsize=30)
 ax.set_xscale('log')
 ax.set_yscale('log')
-ax.set_xlabel(r"$\epsilon$", fontsize=20)
-ax.set_ylabel("financial cost per shot [USD]", fontsize=20)
+ax.set_xlabel(r"$\epsilon$", fontsize=30)
+ax.set_ylabel("financial cost per shot [USD]", fontsize=30)
 
 # Add method labels to the plot
 ax.text(
@@ -115,4 +107,10 @@ unique = dict(zip(all_labels, all_handles))
 # plt.show()
 outpath = "cost_comparison/arbitrary_prefix/plots/financial_cost.png"
 os.makedirs(os.path.dirname(outpath), exist_ok=True)
-plt.savefig(outpath, format="png", dpi=300)
+fig.savefig(
+    outpath,
+    format="png",
+    dpi=300,
+    bbox_inches="tight",
+    pad_inches=0.1,
+)

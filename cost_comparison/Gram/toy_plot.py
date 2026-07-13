@@ -36,28 +36,33 @@ def main():
 
     x = ht_eps
 
-    fig, ax = plt.subplots()
+    fig, ax = plt.subplots(
+        figsize=(841.89 / 72, 595.276 / 72),
+        constrained_layout=True,
+    )
 
     # Left axis: std (range: min..max with light fill, mean with solid line)
-    ht_fill = ax.fill_between(x, ht_min, ht_max, alpha=0.4, label="HT std (12 real/imag min-max)")
+    ht_fill = ax.fill_between(x, ht_min, ht_max, alpha=0.4, label="HT std")
     # ht_line, = ax.plot(x, ht_mean, linewidth=2.0, label="HT std (12 real/imag mean)")
 
-    pht_fill = ax.fill_between(x, pht_min, pht_max, alpha=0.4, label="PHT std (12 real/imag min-max)")
+    pht_fill = ax.fill_between(x, pht_min, pht_max, alpha=0.4, label="PHT std")
     # pht_line, = ax.plot(x, pht_mean, linewidth=2.0, label="PHT std (12 real/imag mean)")
 
     ax.plot(x, x, linestyle="--", linewidth=1.5, color="black", label=r"Reference: $\varepsilon$")
 
     ax.set_xscale("log")
     ax.set_yscale("log")
-    ax.set_xlabel(r"$\varepsilon$")
-    ax.set_ylabel("empirical standard deviation")
+    ax.set_xlabel(r"$\varepsilon$", fontsize=30)
+    ax.set_ylabel("empirical standard deviation", fontsize=30)
+    ax.tick_params(axis='both', labelsize=30, length=8)
 
     # Right axis: total shots
     ax2 = ax.twinx()
     ht_shots_line, = ax2.plot(x, ht_shots, linewidth=2.0, label="HT total shots")
     pht_shots_line, = ax2.plot(x, pht_shots, linewidth=2.0, label="PHT total shots")
-    ax2.set_ylabel("total shots", rotation=270, labelpad=15)
+    ax2.set_ylabel("total shots", rotation=270, labelpad=30, fontsize=30)
     ax2.set_yscale("log")
+    ax2.tick_params(axis='both', labelsize=30, length=8)
 
     # Color tuning: same family but different shade (explicitly set after plotting)
     ht_std_color = "#1f77b4"     # blue
@@ -87,8 +92,9 @@ def main():
     ax.legend(
         handles, labels,
         loc="upper left",
-        bbox_to_anchor=(1.3, 1.0),
-        borderaxespad=0.0
+        bbox_to_anchor=(0.05, 0.7),
+        borderaxespad=0.0,
+        fontsize=20,
     )
 
     # ax.set_title("HT vs PHT: empirical std range/mean and total shots")

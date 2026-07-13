@@ -33,7 +33,10 @@ cmap = ListedColormap(method_colors_list)
 norm = BoundaryNorm(boundaries=np.arange(len(method_colors_list)+1)-0.5, ncolors=len(method_colors_list))
 
 # A4 landscape size: 841.89 x 595.276 pt = 11.6929 x 8.2677 inch
-fig, ax = plt.subplots(figsize=(841.89 / 72, 595.276 / 72))
+fig, ax = plt.subplots(
+    figsize=(841.89 / 72, 595.276 / 72),
+    constrained_layout=True,
+    )
 pcm = ax.pcolormesh(epsilon_mesh, cost_per_task_mesh, winners, cmap=cmap, norm=norm, shading='auto')
 
 # Add a horizontal line
@@ -50,16 +53,16 @@ for cost_per_shot_temp, label, color in fixed_points:
         cost_per_shot_temp * 0.9, # slightly below the line
         label,
         color='black',
-        fontsize=15,
+        fontsize=30,
         verticalalignment='top',
         horizontalalignment='left',
     )
 
-ax.tick_params(axis='both', labelsize=20)
+ax.tick_params(axis='both', labelsize=30, length=8)
 ax.set_xscale('log')
 ax.set_yscale('log')
-ax.set_xlabel(r"$\epsilon$", fontsize=20)
-ax.set_ylabel("time cost per task [s]", fontsize=20)
+ax.set_xlabel(r"$\epsilon$", fontsize=30)
+ax.set_ylabel("time cost per task [s]", fontsize=30)
 
 # Add method labels to the plot
 ax.text(
@@ -102,4 +105,11 @@ unique = dict(zip(all_labels, all_handles))
 # plt.show()
 outpath = "cost_comparison/arbitrary_prefix/plots/time_cost.png"
 os.makedirs(os.path.dirname(outpath), exist_ok=True)
-plt.savefig(outpath, format="png", dpi=300)
+
+fig.savefig(
+    outpath,
+    format="png",
+    dpi=300,
+    bbox_inches="tight",
+    pad_inches=0.1,
+)
