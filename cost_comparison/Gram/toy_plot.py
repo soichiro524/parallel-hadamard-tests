@@ -2,7 +2,6 @@ import csv
 import os
 import numpy as np
 import matplotlib.pyplot as plt
-from matplotlib.lines import Line2D
 
 plt.rcParams.update({
         "font.size": 14,
@@ -79,22 +78,49 @@ def main():
     ht_shots_line.set_color(ht_shots_color)
     pht_shots_line.set_color(pht_shots_color)
     
-    # Legend (collect from both axes)
+    # Legends: left-axis quantities at the top, right-axis quantities at the bottom
     handles1, labels1 = ax.get_legend_handles_labels()
     handles2, labels2 = ax2.get_legend_handles_labels()
 
-    # Blank spacer between Reference and total shots
-    spacer = Line2D([], [], linestyle="none", marker=None)
-
-    handles = handles1 + [spacer] + handles2
-    labels = labels1 + [""] + labels2
-
     ax.legend(
-        handles, labels,
-        loc="upper left",
-        bbox_to_anchor=(0.05, 0.7),
+        handles1, labels1,
+        loc="lower center",
+        bbox_to_anchor=(0.55, 0.03),
         borderaxespad=0.0,
-        fontsize=20,
+        fontsize=30,
+        frameon=False,
+    )
+    ax2.legend(
+        handles2, labels2,
+        loc="upper center",
+        bbox_to_anchor=(0.5, 0.95),
+        borderaxespad=0.0,
+        fontsize=30,
+        frameon=False,
+    )
+
+    # Independent arrows indicating the corresponding left and right y-axes
+    arrow_style = {
+        "arrowstyle": "->",
+        "color": "black",
+        "linewidth": 4.0,
+        "mutation_scale": 20,
+    }
+    ax.annotate(
+        "",
+        xy=(0.05, 0.29),
+        xytext=(0.20, 0.29),
+        xycoords="axes fraction",
+        textcoords="axes fraction",
+        arrowprops=arrow_style,
+    )
+    ax.annotate(
+        "",
+        xy=(0.95, 0.29),
+        xytext=(0.80, 0.29),
+        xycoords="axes fraction",
+        textcoords="axes fraction",
+        arrowprops=arrow_style,
     )
 
     # ax.set_title("HT vs PHT: empirical std range/mean and total shots")
