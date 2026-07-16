@@ -1,6 +1,6 @@
 # Parallel Hadamard Tests
 
-This repository contains Python scripts for reproducing the cost-comparison figures used in the paper. The scripts compare standard Hadamard Test (HT) workflows with Parallel Hadamard Test (PHT) workflows.
+This repository contains Python scripts for reproducing the cost-comparison figures used in the paper ([arXiv:2607.12344](https://arxiv.org/abs/2607.12344)). The scripts compare standard Hadamard Test (HT) workflows with Parallel Hadamard Test (PHT) workflows.
 
 ## Setup
 
