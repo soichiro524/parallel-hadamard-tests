@@ -1,10 +1,14 @@
+# Run from the repository root: python3 cost_comparison/Gram/toy_simulation_PHT.py
 # Qiskit versions assumed:
 # qiskit 1.1.1, qiskit-aer 0.14.2
 
 from itertools import product, combinations
 import csv
-import numpy as np
 import os
+from pathlib import Path
+
+import matplotlib.pyplot as plt
+import numpy as np
 
 from qiskit import QuantumCircuit, transpile
 from qiskit_aer import AerSimulator
@@ -13,76 +17,76 @@ from qiskit_aer import AerSimulator
 # -----------------------------
 # PHT (Gram matrix) circuit parts
 # -----------------------------
-def vw_w_state_prep_circuit(M: int) -> QuantumCircuit:
+def build_pht_gram_circuit(bitstrings, n_sys: int, *, with_barriers: bool = False) -> QuantumCircuit:
     """
-    Construct VW(M) that prepares |W> from |0>^M using the adjacent ladder
-    used for the Gram PHT checks and Fig. 17-style circuit:
-      start |100..0>, then distribute the amplitude along adjacent qubits.
-    """
-    qc = QuantumCircuit(M, name=f"VW({M})")
-    if M == 1:
-        qc.x(0)
-        return qc
+    Build the simultaneous Gram PHT circuit of Fig. 7.
 
-    qc.x(0)  # |100...0>
-
-    for step in range(1, M):
-        denominator = M - step + 1
-        phi = 2.0 * np.arccos(np.sqrt(1.0 / denominator))
-        control = step - 1
-        target = step
-        qc.cry(phi, control, target)
-        qc.cx(target, control)
-
-    return qc
-
-
-def build_pht_gram_circuit(bitstrings, n_sys: int) -> QuantumCircuit:
-    """
-    Build the Fig. 17-style simultaneous Gram PHT circuit.
-
-    The circuit uses two M-qubit ancilla registers:
-      - A register: carries the extra phase information for simultaneous real/imag estimates.
-      - B register: holds the W-state index and controls each U_m.
-
-    It estimates both Re and Im parts from one circuit type. No mid-circuit
-    measurement or reset is used; all A/B ancillas are measured at the end.
+    The M-1 additional ancillas r are measured in Y. The M branch ancillas q
+    control the U_m blocks and are measured in X. All measurements are terminal.
+    Set with_barriers to separate the controlled unitaries and readout in the diagram.
     """
     M = len(bitstrings)
-    anc_a = list(range(M))
-    anc_b = list(range(M, 2 * M))
-    sys = list(range(2 * M, 2 * M + n_sys))
+    num_r = M - 1
+    num_ancillas = num_r + M
+    anc_r = list(range(num_r))
+    anc_q = list(range(num_r, num_ancillas))
+    sys = list(range(num_ancillas, num_ancillas + n_sys))
 
-    qc = QuantumCircuit(2 * M + n_sys, 2 * M)
+    qc = QuantumCircuit(num_ancillas + n_sys, num_ancillas)
 
-    # (1) Prepare |W> on B.
-    vw = vw_w_state_prep_circuit(M)
-    qc.append(vw.to_gate(), anc_b)
+    # After each W-state ladder step, mark the branches that advanced by
+    # preparing |+> on r[m] if the excitation reached q[m+1].
+    qc.x(anc_q[0])
+    for m in range(num_r):
+        phi = 2.0 * np.arccos(np.sqrt(1.0 / (M - m)))
+        qc.cry(phi, anc_q[m], anc_q[m + 1])
+        qc.cx(anc_q[m + 1], anc_q[m])
+        qc.ch(anc_q[m + 1], anc_r[m])
 
-    # (2) Prepare (|0> + |e_m>)/sqrt(2) on the matching A qubit when B_m is active.
-    for m in range(M):
-        qc.ch(anc_b[m], anc_a[m])
-
-    # (3) Controlled-U_m (each is an X-string): apply CX from B_m to each active system qubit.
+    # Apply each controlled X-string to the system.
     for m, s in enumerate(bitstrings):
+        if with_barriers:
+            bitstring = "".join(map(str, s))
+            qc.barrier(label=f"$U_{{{bitstring}}}$")
         for k, b in enumerate(s):
             if b == 1:
-                qc.cx(anc_b[m], sys[k])
+                qc.cx(anc_q[m], sys[k])
 
-    # (4) Measure real and imaginary components in one circuit type.
-    # Sdg on A matches the sign convention used in check/check_Gram.py.
-    for q in anc_a:
-        qc.sdg(q)
-        qc.h(q)
-    for q in anc_b:
-        qc.h(q)
+    if with_barriers:
+        qc.barrier()
 
-    # (5) Measure ancillas only: classical bits [0:M) are A, [M:2M) are B.
-    for m in range(M):
-        qc.measure(anc_a[m], m)
-        qc.measure(anc_b[m], M + m)
+    for r in anc_r:
+        qc.sdg(r)
+        qc.h(r)
+    qc.h(anc_q)
 
+    if with_barriers:
+        qc.barrier()
+
+    # Classical bits store the r outcomes first, then the q outcomes.
+    qc.measure(range(num_ancillas), range(num_ancillas))
     return qc
+
+
+def save_pht_circuit_diagram(bitstrings, n_sys: int, path: Path) -> None:
+    diagram = build_pht_gram_circuit(bitstrings, n_sys, with_barriers=True)
+    figure = diagram.draw(output="mpl", fold=-1, plot_barriers=True)
+
+    M = len(bitstrings)
+    wire_labels = [f"$r_{{{i}}}$" for i in range(1, M)]
+    wire_labels += [f"$q_{{{i}}}$" for i in range(1, M + 1)]
+    wire_labels += [rf"$q_{{\mathrm{{sys}},{i}}}$" for i in range(1, n_sys + 1)]
+
+    # Qiskit names the wires of the default quantum register q starting at zero.
+    wire_artists = (
+        text for text in figure.axes[0].texts if text.get_text().startswith("${q}")
+    )
+    for artist, label in zip(wire_artists, wire_labels, strict=True):
+        artist.set_text(label)
+
+    path.parent.mkdir(parents=True, exist_ok=True)
+    figure.savefig(path, bbox_inches="tight")
+    plt.close(figure)
 
 
 # -----------------------------
@@ -103,28 +107,27 @@ def _z_values_from_count_key(key: str, num_bits: int) -> np.ndarray:
 
 def estimates_from_counts_pht(counts: dict, shots: int, M: int, pairs) -> np.ndarray:
     """
-    From A/B ancilla measurement counts, compute Re and Im estimates for all
+    From r/q ancilla measurement counts, compute Re and Im estimates for all
     <psi|U_i^† U_j|psi> with (i,j) in pairs.
 
     The returned order is interleaved:
       [Re(i0,j0), Im(i0,j0), Re(i1,j1), Im(i1,j1), ...].
 
-    Same-shot averages of the two Fig. 17 expressions are used:
-      Re = M/2 * (<Z_Bi Z_Bj> + <Z_Ai Z_Aj Z_Bi Z_Bj>)
-      Im = M/2 * (-<Z_Ai Z_Bi Z_Bj> + <Z_Aj Z_Bi Z_Bj>)
+    For each shot, Eq. (28) gives M * x_i * x_j times the product of
+    (1 + 1j * y_k) / sqrt(2) for k = i, ..., j-1, where x and y denote
+    the measured Pauli eigenvalues.
     """
+    num_r = M - 1
     estimate_sum = np.zeros(2 * len(pairs), dtype=float)
 
-    for key, c in counts.items():
-        z = _z_values_from_count_key(key, 2 * M)
-        z_a = z[:M]
-        z_b = z[M:]
+    for key, count in counts.items():
+        outcomes = _z_values_from_count_key(key, num_r + M)
+        phase_factors = (1.0 + 1j * outcomes[:num_r]) / np.sqrt(2.0)
+        x = outcomes[num_r:]
         for idx, (i, j) in enumerate(pairs):
-            bb = z_b[i] * z_b[j]
-            real_sample = 0.5 * M * (bb + z_a[i] * z_a[j] * bb)
-            imag_sample = 0.5 * M * (-z_a[i] * bb + z_a[j] * bb)
-            estimate_sum[2 * idx] += real_sample * c
-            estimate_sum[2 * idx + 1] += imag_sample * c
+            sample = M * x[i] * x[j] * np.prod(phase_factors[i:j])
+            estimate_sum[2 * idx] += count * sample.real
+            estimate_sum[2 * idx + 1] += count * sample.imag
 
     return estimate_sum / shots
 
@@ -143,15 +146,15 @@ def experimental_std_list_pht(
     max_aer_shots: int = 20_000_000,
 ):
     """
-    For a given eps, set shots as Nshot = ceil(M^2/(2 eps^2)) for the Fig. 17
-    same-shot average estimator at x=0, then run 'trials' independent
+    For a given eps, set shots as Nshot = ceil(M^2/(2 eps^2)) for the
+    Gram PHT estimator at zero overlap, then run 'trials' independent
     experiments and compute the sample std of each real/imag estimator.
 
     Returns: list of length 12 containing sample_std values for each pair/part.
 
     Note: For very small eps, shots become huge. When shots > max_aer_shots, we switch to a
     fast normal sampling model for this benchmark where all true values are x=0 and the
-    Fig. 17 same-shot averaged estimators have variance M^2/(2 shots).
+    component estimators have variance M^2/(2 shots).
     """
     shots = int(np.ceil((M * M) / (2.0 * eps * eps)))
     num_estimators = 2 * len(pairs)
@@ -211,8 +214,10 @@ def main():
             f"max_aer_shots={max_aer_shots}; using the fast x=0 normal model for those points."
         )
 
-    # Build + transpile ONE PHT circuit (single circuit gives all 12 quantities)
+    # Draw the logical circuit used to estimate all 12 quantities.
     qc = build_pht_gram_circuit(bitstrings=bitstrings, n_sys=n_sys)
+    plot_path = Path("cost_comparison/Gram/plots/PHT_circuit.pdf")
+    save_pht_circuit_diagram(bitstrings, n_sys, plot_path)
 
     backend = AerSimulator()
     tqc = transpile(qc, backend, optimization_level=3, seed_transpiler=seed_base)
@@ -240,7 +245,7 @@ def main():
 
     # Optional: print summary
     print("==== Setup ====")
-    print(f"n_sys={n_sys}, M={M}, ancillas={2 * M}, estimators={2 * len(pairs)}")
+    print(f"n_sys={n_sys}, M={M}, ancillas={qc.num_clbits}, estimators={2 * len(pairs)}")
     print("bitstrings (index -> s):")
     for idx, s in enumerate(bitstrings):
         print(f"  {idx}: {s}")

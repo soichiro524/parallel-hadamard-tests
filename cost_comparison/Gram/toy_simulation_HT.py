@@ -4,6 +4,9 @@
 from itertools import product, combinations
 import csv
 import os
+from pathlib import Path
+
+import matplotlib.pyplot as plt
 import numpy as np
 
 from qiskit import QuantumCircuit, transpile
@@ -40,10 +43,11 @@ def expz_from_counts(counts, shots):
     return (counts.get("0", 0) - counts.get("1", 0)) / shots
 
 
-def prepare_problem(n=2, seed_transpiler=1234, optimization_level=3):
+def prepare_problem(n=2, seed_transpiler=1234, optimization_level=3, *, circuit_plot_path=None):
     """
     Pre-build and transpile the Hadamard-test circuits for all off-diagonal pairs (i<j) for M=2^n.
     Both real and imaginary parts are estimated with separate HT circuits.
+    If circuit_plot_path is given, save the first logical circuit as a diagram.
     Returns:
       backend, tqcs, pair_meta, bitstrings
     """
@@ -72,6 +76,11 @@ def prepare_problem(n=2, seed_transpiler=1234, optimization_level=3):
                     "part": part,
                 }
             )
+
+    if circuit_plot_path is not None and circuits:
+        plot_path = Path(circuit_plot_path)
+        plot_path.parent.mkdir(parents=True, exist_ok=True)
+        plt.close(circuits[0].draw(output="mpl", filename=plot_path, fold=-1))
 
     backend = AerSimulator()
     tqcs = transpile(
@@ -145,7 +154,10 @@ def main():
 
     # Prepare once
     backend, tqcs, pair_meta, bitstrings = prepare_problem(
-        n=n, seed_transpiler=seed_base, optimization_level=3
+        n=n,
+        seed_transpiler=seed_base,
+        optimization_level=3,
+        circuit_plot_path="cost_comparison/Gram/plots/HT_circuit.pdf",
     )
 
     # Collect experimental stds: shape (len(eps_list), 12)
